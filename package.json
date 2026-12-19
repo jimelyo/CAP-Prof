@@ -1,0 +1,92 @@
+{
+  "name": "cap-prof",
+  "productName": "CAP Prof",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generador de exámenes CAP en PDF para profesores: cuadernillo del alumno y solucionario",
+  "author": "CAP Prof",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "data": "node tools/build-data.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "sample": "node tools/make-samples.mjs",
+    "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "electron:start": "npm run build && electron .",
+    "launcher": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build-launcher.ps1",
+    "electron:build": "npm run launcher && npm run build && electron-builder --win portable",
+    "electron:build:installer": "npm run launcher && npm run build && electron-builder --win nsis",
+    "cap:sync": "npm run build && cap sync android",
+    "cap:open": "cap open android"
+  },
+  "build": {
+    "appId": "es.capprof.app",
+    "productName": "CAP Prof",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jimelyo",
+        "repo": "CAP-Prof"
+      }
+    ],
+    "afterPack": "tools/after-pack.cjs",
+    "portable": {
+      "artifactName": "CAP-Prof-${version}-portable.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CAP Prof",
+      "artifactName": "CAP-Prof-Setup-${version}.${ext}"
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "electron-updater": "^6.8.11",
+    "jspdf": "^4.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "cross-env": "^10.1.0",
+    "electron": "^43.10.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "wait-on": "^9.5.1"
+  }
+}
