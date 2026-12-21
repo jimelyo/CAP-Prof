@@ -22,33 +22,11 @@
 - **Windows 10/11**: instalador NSIS (`CAP-Prof-Setup-X.Y.Z.exe`) y versión portable. La versión instalada incluye actualización automática desde las releases de GitHub y un botón «Buscar actualización».
 - **Android**: APK firmado (`CAP-Prof-X.Y.Z-android.apk`).
 
-## Desarrollo
+###🚨📢🔔⚠️ Aviso 🚨📢🔔⚠️.
+Las preguntas publicadas por el Ministerio de Transportes tienen solo efectos informativos y pueden ser revisadas o ampliadas. Esta aplicación es una herramienta de estudio no oficial.
+Fuente de datos
 
-```bash
-npm install
-npm run dev            # interfaz web en http://127.0.0.1:5173
-npm run build          # comprueba tipos y genera dist/
-npm run electron:build            # portable para Windows
-npm run electron:build:installer  # instalador NSIS para Windows
-npm run cap:sync       # copia dist/ al proyecto Android
-```
-
-Iconos: se generan con `python tools/make-logo.py` a partir de `build/logo.png`.
-
-## Estructura
-
-- `src/` — interfaz React, lógica de examen y generación de PDF.
-- `electron/` — proceso principal de Electron, puente seguro y actualización automática.
-- `android/` — proyecto Capacitor para Android.
-- `tools/` — scripts de datos, muestras, lanzador de Windows e iconos.
-- `build/` — recursos de empaquetado (logo, icono `.ico`, lanzador).
-- `fuentes/` — banco oficial de preguntas; `muestras/` y `capturas/` — ejemplos y capturas.
-
-## Publicar una actualización
-
-1. Sube la versión en `package.json`.
-2. Ejecuta `npm run electron:build:installer`.
-3. Crea una release en GitHub con la etiqueta `vX.Y.Z` y sube `CAP-Prof-Setup-X.Y.Z.exe`, `latest.yml` y el `.blockmap`.
+Preguntas procedentes del portal público del Ministerio de Transportes y Movilidad Sostenible (edición marzo 2026): https://www.transportes.gob.es/transporte-terrestre/examenes-y-formacion/examenes-de-formacion-de-conductores-profesionales-cap
 4. Las apps instaladas detectan la nueva versión al arrancar o con el botón «Buscar actualización».
 
 ## Aviso
