@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import logoMark from '../assets/logo-mark.png?inline';
 import type { BuiltExam, ExamQuestion } from './exam';
 
 // ---------- Constantes de maquetación (A4, mm) ----------
@@ -59,6 +60,17 @@ function finish(doc: jsPDF): PdfOutput {
 
 function roleLabel(role: Role): string {
   return role === 'student' ? 'Cuadernillo del alumno' : 'Solucionario del profesor';
+}
+
+/** Logo de CAP Prof en un recuadro blanco dentro de la cabecera azul */
+function drawHeaderLogo(doc: jsPDF, y: number): void {
+  const size = 12;
+  const x = PAGE.w - M.right - size;
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(x, y, size, size, 2, 2, 'F');
+  const w = 9.4;
+  const h = w * (904 / 1130);
+  doc.addImage(logoMark, 'PNG', x + (size - w) / 2, y + (size - h) / 2, w, h);
 }
 
 /** Cabecera de las páginas de continuación */
@@ -195,6 +207,7 @@ export function buildStudentPdf(exam: BuiltExam): PdfOutput {
   doc.setFontSize(8);
   doc.setTextColor(...AMBER_LIGHT);
   doc.text('CAP PROF  ·  GENERADOR DE EXÁMENES', M.left, 11);
+  drawHeaderLogo(doc, 5);
 
   const titleSize = fitFontSize(doc, titleLines, 'bold', CW, 17, 12);
   doc.setFont('helvetica', 'bold');
@@ -435,6 +448,7 @@ export function buildTeacherPdf(exam: BuiltExam): PdfOutput {
   doc.setFontSize(8);
   doc.setTextColor(...AMBER_LIGHT);
   doc.text('CAP PROF  ·  DOCUMENTO DEL PROFESOR', M.left, 11);
+  drawHeaderLogo(doc, 4);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);

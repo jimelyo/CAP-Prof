@@ -37,9 +37,19 @@ function relaunchWithoutSandbox(reason) {
 }
 
 // Actualización automática desde las releases de GitHub (solo versión instalada con el Setup)
+let autoUpdateReady = false;
+let updateWaiters = [];
+
+function resolveUpdateWaiters(result) {
+  const waiters = updateWaiters;
+  updateWaiters = [];
+  for (const fn of waiters) fn(result);
+}
+
 function setupAutoUpdate() {
   // La versión portable no admite actualización automática
   if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return;
+  autoUpdateReady = true;
 
   const log = (msg) => {
     try {
@@ -52,8 +62,14 @@ function setupAutoUpdate() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('checking-for-update', () => log('buscando actualización'));
-  autoUpdater.on('update-not-available', (info) => log(`sin novedades (última: ${info && info.version})`));
-  autoUpdater.on('update-available', (info) => log(`nueva versión ${info.version}: descargando`));
+  autoUpdater.on('update-not-available', (info) => {
+    log(`sin novedades (última: ${info && info.version})`);
+    resolveUpdateWaiters({ status: 'not-available', version: info && info.version });
+  });
+  autoUpdater.on('update-available', (info) => {
+    log(`nueva versión ${info.version}: descargando`);
+    resolveUpdateWaiters({ status: 'available', version: info.version });
+  });
   autoUpdater.on('update-downloaded', async (info) => {
     log(`versión ${info.version} descargada`);
     if (relaunching || quitting) return;
@@ -71,13 +87,47 @@ function setupAutoUpdate() {
       autoUpdater.quitAndInstall(false, true);
     }
   });
-  autoUpdater.on('error', (err) => log(`error: ${err && err.message ? err.message : err}`));
+  autoUpdater.on('error', (err) => {
+    const msg = err && err.message ? err.message : String(err);
+    log(`error: ${msg}`);
+    resolveUpdateWaiters({ status: 'error', message: msg });
+  });
 
   // Comprobar al arrancar (con un pequeño margen para que la ventana cargue antes)
   setTimeout(() => {
-    autoUpdater.checkForUpdates().catch((err) => log(`error al buscar: ${err && err.message ? err.message : err}`));
+    autoUpdater.checkForUpdates().catch((err) => {
+      const msg = err && err.message ? err.message : String(err);
+      log(`error al buscar: ${msg}`);
+      resolveUpdateWaiters({ status: 'error', message: msg });
+    });
   }, 4000);
 }
+
+// Botón "Buscar actualización": comprueba ahora y responde a la interfaz
+ipcMain.handle('cap:check-update', async () => {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) {
+    return { status: 'unsupported', message: 'Solo está disponible en la versión instalada de Windows.' };
+  }
+  if (!autoUpdateReady) {
+    return { status: 'unsupported', message: 'La actualización automática no está disponible.' };
+  }
+  return await new Promise((resolve) => {
+    const finish = (result) => {
+      clearTimeout(timer);
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      updateWaiters = updateWaiters.filter((fn) => fn !== finish);
+      resolve({ status: 'error', message: 'tiempo de espera agotado' });
+    }, 30000);
+    updateWaiters.push(finish);
+    autoUpdater.checkForUpdates().catch((err) => {
+      const msg = err && err.message ? err.message : String(err);
+      updateWaiters = updateWaiters.filter((fn) => fn !== finish);
+      finish({ status: 'error', message: msg });
+    });
+  });
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({

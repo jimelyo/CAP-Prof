@@ -92,12 +92,21 @@ button {
 }
 
 .brand-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  object-fit: cover;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
   flex: none;
-  box-shadow: 0 3px 10px rgba(16, 35, 63, 0.22);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.update-btn {
+  white-space: nowrap;
 }
 
 .brand-text {
@@ -594,9 +603,55 @@ button {
   background: #f2f6fc;
 }
 
+.block-head.collapsed {
+  border-bottom: 0;
+}
+
+.block-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.block-toggle:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.block-chevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  color: #6b7a90;
+  transition: transform 0.18s ease;
+}
+
+.block-chevron svg {
+  width: 18px;
+  height: 18px;
+}
+
+.block-chevron.open {
+  transform: rotate(180deg);
+}
+
 .block-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .block-title {

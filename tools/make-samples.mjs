@@ -15,6 +15,24 @@ try {
     format: 'esm',
     outfile,
     logLevel: 'warning',
+    // Permite importar imágenes con ?inline (como hace Vite) y las incrusta como data URL
+    plugins: [
+      {
+        name: 'inline-assets',
+        setup(b) {
+          b.onResolve({ filter: /\?inline$/ }, (args) => ({
+            path: path.resolve(args.resolveDir, args.path.replace(/\?inline$/, '')),
+            namespace: 'inline-asset',
+          }));
+          b.onLoad({ filter: /.*/, namespace: 'inline-asset' }, (args) => {
+            const ext = path.extname(args.path).slice(1);
+            const mime = ext === 'png' ? 'image/png' : ext === 'svg' ? 'image/svg+xml' : 'application/octet-stream';
+            const data = fs.readFileSync(args.path).toString('base64');
+            return { contents: `export default ${JSON.stringify(`data:${mime};base64,${data}`)};`, loader: 'js' };
+          });
+        },
+      },
+    ],
   });
   process.chdir(root);
   await import(pathToFileURL(outfile).href);

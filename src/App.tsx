@@ -111,6 +111,21 @@ function IconBookmark() {
     </svg>
   );
 }
+function IconChevron() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9.5l6 6 6-6" />
+    </svg>
+  );
+}
+function IconUpdate() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6" />
+      <path d="M18 3.5v3.2h-3.2M6 20.5v-3.2h3.2" />
+    </svg>
+  );
+}
 function IconFolder() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -223,9 +238,11 @@ export default function App() {
     defaultSectionCounts('mercancias', 'inicial'),
   );
   const [targetDraft, setTargetDraft] = useState<string | null>(null);
+  const [collapsedBlocks, setCollapsedBlocks] = useState<Record<string, boolean>>({});
   const [generated, setGenerated] = useState<Generated | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   useEffect(() => {
     if (!toast) return;
@@ -299,6 +316,10 @@ export default function App() {
     setMode(next);
     if (next === 'secciones') setSectionCounts(defaultSectionCounts(cap, kind));
     clearResult();
+  }
+
+  function toggleCollapsed(blockId: BlockId) {
+    setCollapsedBlocks((prev) => ({ ...prev, [blockId]: !prev[blockId] }));
   }
 
   function setCount(file: string, raw: string, max: number) {
@@ -376,6 +397,32 @@ export default function App() {
     else setToast({ kind: 'err', text: res.message });
   }
 
+  async function handleCheckUpdate() {
+    if (!window.capDesktop || typeof window.capDesktop.checkUpdate !== 'function') return;
+    setCheckingUpdate(true);
+    setToast({ kind: 'info', text: 'Buscando actualización…' });
+    try {
+      const res = await window.capDesktop.checkUpdate();
+      if (res.status === 'not-available') {
+        setToast({ kind: 'ok', text: `Ya tienes la última versión (${res.version ?? 'actual'}).` });
+      } else if (res.status === 'available') {
+        setToast({
+          kind: 'ok',
+          text: `Nueva versión ${res.version} disponible. Descargando en segundo plano; podrás reiniciar cuando termine.`,
+        });
+      } else if (res.status === 'unsupported') {
+        setToast({ kind: 'info', text: res.message ?? 'La actualización automática solo está disponible en la versión instalada de Windows.' });
+      } else {
+        setToast({ kind: 'err', text: `No se pudo comprobar la actualización: ${res.message ?? 'error desconocido'}` });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setToast({ kind: 'err', text: `No se pudo comprobar la actualización: ${msg}` });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
   async function handleSave(which: 'student' | 'teacher') {
     if (!generated) return;
     const bytes = which === 'student' ? generated.student.bytes : generated.teacher.bytes;
@@ -408,16 +455,29 @@ export default function App() {
       <header className="topbar">
         <div className="shell topbar-inner">
           <div className="brand">
-            <img className="brand-logo" src="./icon.png" alt="" width={40} height={40} />
+            <img className="brand-logo" src="./logo-mark.png" alt="CAP Prof" width={40} height={40} />
             <div className="brand-text">
               <span className="brand-name">CAP Prof</span>
               <span className="brand-sub">Generador de exámenes CAP</span>
             </div>
           </div>
-          <div className="bank-pill" title="Preguntas oficiales del Ministerio de Transportes">
-            <span className="bank-dot" />
-            Banco oficial {BANK_UPDATED}
-            <span className="bank-count">{BANK_COUNT.toLocaleString('es-ES')} preguntas</span>
+          <div className="topbar-right">
+            <div className="bank-pill" title="Preguntas oficiales del Ministerio de Transportes">
+              <span className="bank-dot" />
+              Banco oficial {BANK_UPDATED}
+              <span className="bank-count">{BANK_COUNT.toLocaleString('es-ES')} preguntas</span>
+            </div>
+            {isDesktop && (
+              <button
+                type="button"
+                className="btn btn-small btn-ghost update-btn"
+                onClick={handleCheckUpdate}
+                disabled={checkingUpdate}
+                title="Buscar una versión nueva de CAP Prof"
+              >
+                <IconUpdate /> {checkingUpdate ? 'Comprobando…' : 'Buscar actualización'}
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -592,9 +652,10 @@ export default function App() {
                 const includedCount = objs.filter((o) => (sectionCounts[o.file] ?? 0) > 0).length;
                 const allIncluded = includedCount === objs.length;
                 const blockSelected = objs.reduce((s, o) => s + (sectionCounts[o.file] ?? 0), 0);
+                const isCollapsed = Boolean(collapsedBlocks[b.id]);
                 return (
                   <section className={`block-group${includedCount > 0 ? ' has-selection' : ''}`} key={b.id}>
-                    <header className="block-head">
+                    <header className={`block-head${isCollapsed ? ' collapsed' : ''}`}>
                       <button
                         type="button"
                         className={`mini-check${allIncluded ? ' on' : includedCount > 0 ? ' partial' : ''}`}
@@ -604,20 +665,33 @@ export default function App() {
                       >
                         {allIncluded ? <IconCheck /> : includedCount > 0 ? <span className="mini-dash" /> : null}
                       </button>
-                      <div className="block-info">
-                        <div className="block-title">
-                          <span className="sec-tag">{b.section}</span>
-                          {b.label}
-                        </div>
-                        <div className="block-hint">
-                          {b.hint} · {blockAvailable} preguntas disponibles
-                        </div>
-                      </div>
-                      <span className={`block-selected${blockSelected > 0 ? ' active' : ''}`}>
-                        {blockSelected > 0 ? `${blockSelected} sel.` : 'Sin seleccionar'}
-                      </span>
+                      <button
+                        type="button"
+                        className="block-toggle"
+                        onClick={() => toggleCollapsed(b.id)}
+                        aria-expanded={!isCollapsed}
+                        aria-controls={`block-objs-${b.id}`}
+                        aria-label={`${isCollapsed ? 'Desplegar' : 'Plegar'} ${b.section}: ${b.label}`}
+                      >
+                        <span className="block-info">
+                          <span className="block-title">
+                            <span className="sec-tag">{b.section}</span>
+                            {b.label}
+                          </span>
+                          <span className="block-hint">
+                            {b.hint} · {blockAvailable} preguntas disponibles
+                          </span>
+                        </span>
+                        <span className={`block-selected${blockSelected > 0 ? ' active' : ''}`}>
+                          {blockSelected > 0 ? `${blockSelected} sel.` : 'Sin seleccionar'}
+                        </span>
+                        <span className={`block-chevron${isCollapsed ? '' : ' open'}`} aria-hidden="true">
+                          <IconChevron />
+                        </span>
+                      </button>
                     </header>
-                    <div className="obj-list">
+                    {!isCollapsed && (
+                    <div className="obj-list" id={`block-objs-${b.id}`}>
                       {objs.map((o) => {
                         const av = availableOf(o.file);
                         const c = sectionCounts[o.file] ?? 0;
@@ -652,6 +726,7 @@ export default function App() {
                         );
                       })}
                     </div>
+                    )}
                   </section>
                 );
               })}
