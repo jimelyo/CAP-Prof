@@ -1,7 +1,7 @@
 {
   "name": "cap-prof",
   "productName": "CAP Prof",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Generador de exámenes CAP en PDF para profesores: cuadernillo del alumno y solucionario",
   "author": "CAP Prof",

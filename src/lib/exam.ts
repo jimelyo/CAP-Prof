@@ -18,6 +18,8 @@ export interface ExamConfig {
   mode: SelectionMode;
   shuffleQuestions: boolean;
   shuffleAnswers: boolean;
+  /** Solo en CAP inicial oficial: las 25 específicas van mezcladas en las 100 o al principio */
+  specificPlacement: 'mixed' | 'first';
   /** Solo en modo "secciones": fichero -> nº de preguntas */
   sectionCounts: Record<string, number>;
 }
@@ -312,6 +314,14 @@ export function buildExam(config: ExamConfig, rng: () => number = rngRandom): Bu
   }
 
   if (config.shuffleQuestions) shuffleInPlace(mainPicked, rng);
+
+  // CAP inicial oficial: las 25 preguntas específicas al principio del examen
+  if (config.mode === 'oficial' && config.kind === 'inicial' && config.specificPlacement === 'first') {
+    const specBlock = specificBlockOf(config.cap);
+    const specific = mainPicked.filter((p) => p.q.block === specBlock);
+    const common = mainPicked.filter((p) => p.q.block !== specBlock);
+    mainPicked.splice(0, mainPicked.length, ...specific, ...common);
+  }
 
   // Preguntas de reserva: del mismo ámbito, sin repetir las ya elegidas
   const reservePicked: Picked[] = [];

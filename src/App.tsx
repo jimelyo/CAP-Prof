@@ -232,8 +232,8 @@ export default function App() {
   const [cap, setCap] = useState<CapType>('mercancias');
   const [kind, setKind] = useState<ExamKind>('inicial');
   const [mode, setMode] = useState<SelectionMode>('oficial');
-  const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleAnswers, setShuffleAnswers] = useState(true);
+  const [specificPlacement, setSpecificPlacement] = useState<'mixed' | 'first'>('mixed');
   const [sectionCounts, setSectionCounts] = useState<Record<string, number>>(() =>
     defaultSectionCounts('mercancias', 'inicial'),
   );
@@ -373,8 +373,9 @@ export default function App() {
         cap,
         kind,
         mode,
-        shuffleQuestions,
+        shuffleQuestions: true,
         shuffleAnswers,
+        specificPlacement,
         sectionCounts,
       };
       const exam = buildExam(config);
@@ -794,16 +795,6 @@ export default function App() {
 
           <div className="switch-list">
             <SwitchRow
-              checked={shuffleQuestions}
-              onChange={(v) => {
-                setShuffleQuestions(v);
-                clearResult();
-              }}
-              icon={<IconShuffle />}
-              title="Mezclar el orden de las preguntas"
-              desc="Las preguntas del examen salen en orden aleatorio."
-            />
-            <SwitchRow
               checked={shuffleAnswers}
               onChange={(v) => {
                 setShuffleAnswers(v);
@@ -814,6 +805,44 @@ export default function App() {
               desc="Las opciones A–D cambian de sitio en cada pregunta y la solución se ajusta sola."
             />
           </div>
+
+          {mode === 'oficial' && kind === 'inicial' && (
+            <div className="specific-order">
+              <div className="specific-order-head">
+                <strong>Preguntas específicas (25)</strong>
+                <span>
+                  {CAP_INFO[cap].name}: decide si estas 25 preguntas salen al principio del examen o mezcladas
+                  entre las 100.
+                </span>
+              </div>
+              <div className="seg" role="tablist" aria-label="Orden de las preguntas específicas">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={specificPlacement === 'mixed'}
+                  className={`seg-btn${specificPlacement === 'mixed' ? ' active' : ''}`}
+                  onClick={() => {
+                    setSpecificPlacement('mixed');
+                    clearResult();
+                  }}
+                >
+                  Mezcladas en las 100
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={specificPlacement === 'first'}
+                  className={`seg-btn${specificPlacement === 'first' ? ' active' : ''}`}
+                  onClick={() => {
+                    setSpecificPlacement('first');
+                    clearResult();
+                  }}
+                >
+                  Al principio del examen
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="actions">
             <button
