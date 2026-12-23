@@ -287,10 +287,29 @@ interface Picked {
   answer: number;
 }
 
+const LETTERS = ['A', 'B', 'C', 'D'];
+// «Las respuestas A y B son correctas», «las letras A y C»...
+const LETTER_REF = /\b(respuestas?|letras?)\s+([A-D](?:\s*(?:,|y|e)\s*[A-D])*)/gi;
+
+/** Actualiza las letras citadas dentro del texto («respuestas A y B») según la nueva posición. */
+export function remapLetterRefs(text: string, oldToNew: Record<string, string>): string {
+  return text.replace(LETTER_REF, (_full, word: string, list: string) => {
+    const letters = (list.match(/[A-D]/g) ?? []).map((l) => oldToNew[l] ?? l).sort();
+    let i = 0;
+    const mapped = list.replace(/[A-D]/g, () => letters[i++] ?? '?');
+    return `${word} ${mapped}`;
+  });
+}
+
 function prepareQuestion(q: Question, shuffleAnswers: boolean, rng: () => number): Picked {
   if (!shuffleAnswers) return { q, opts: [...q.opts], answer: q.answer };
   const perm = shuffleInPlace([0, 1, 2, 3], rng);
-  const opts = perm.map((i) => q.opts[i]);
+  // posición nueva -> letra nueva; letra vieja -> letra nueva
+  const oldToNew: Record<string, string> = {};
+  perm.forEach((oldIdx, newIdx) => {
+    oldToNew[LETTERS[oldIdx]] = LETTERS[newIdx];
+  });
+  const opts = perm.map((i) => remapLetterRefs(q.opts[i], oldToNew));
   const answer = perm.indexOf(q.answer);
   return { q, opts, answer };
 }
@@ -417,6 +436,11 @@ export function moveQuestionOption(exam: BuiltExam, num: number, index: number, 
     if (target < 0 || target >= eq.opts.length) return eq;
     const opts = [...eq.opts];
     [opts[index], opts[target]] = [opts[target], opts[index]];
+    const oldToNew: Record<string, string> = {};
+    for (let i = 0; i < LETTERS.length; i++) oldToNew[LETTERS[i]] = LETTERS[i];
+    oldToNew[LETTERS[index]] = LETTERS[target];
+    oldToNew[LETTERS[target]] = LETTERS[index];
+    for (let i = 0; i < opts.length; i++) opts[i] = remapLetterRefs(opts[i], oldToNew);
     let answer = eq.answer;
     if (answer === index) answer = target;
     else if (answer === target) answer = index;
