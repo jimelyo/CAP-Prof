@@ -1,7 +1,7 @@
 {
   "name": "cap-prof",
   "productName": "CAP Prof",
-  "version": "1.0.2",
+  "version": "1.0.5",
   "private": true,
   "description": "Generador de exámenes CAP en PDF para profesores: cuadernillo del alumno y solucionario",
   "author": "CAP Prof",
@@ -62,7 +62,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "CAP Prof",
-      "artifactName": "CAP-Prof-Setup-${version}.${ext}"
+      "artifactName": "CAP-Prof-Setup-${version}.${ext}",
+      "include": "build/installer.nsh"
     }
   },
   "dependencies": {

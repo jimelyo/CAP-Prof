@@ -405,6 +405,43 @@ export function buildExam(config: ExamConfig, rng: () => number = rngRandom): Bu
   };
 }
 
+function mapQuestion(exam: BuiltExam, num: number, fn: (eq: ExamQuestion) => ExamQuestion): BuiltExam {
+  const apply = (list: ExamQuestion[]) => list.map((eq) => (eq.num === num ? fn(eq) : eq));
+  return { ...exam, questions: apply(exam.questions), reserve: apply(exam.reserve) };
+}
+
+/** Mueve una respuesta de sitio en una pregunta y mantiene la respuesta correcta. */
+export function moveQuestionOption(exam: BuiltExam, num: number, index: number, dir: -1 | 1): BuiltExam {
+  const target = index + dir;
+  return mapQuestion(exam, num, (eq) => {
+    if (target < 0 || target >= eq.opts.length) return eq;
+    const opts = [...eq.opts];
+    [opts[index], opts[target]] = [opts[target], opts[index]];
+    let answer = eq.answer;
+    if (answer === index) answer = target;
+    else if (answer === target) answer = index;
+    return { ...eq, opts, answer };
+  });
+}
+
+/** Cambia el texto de una respuesta de una pregunta. */
+export function setQuestionOptionText(exam: BuiltExam, num: number, index: number, text: string): BuiltExam {
+  return mapQuestion(exam, num, (eq) => {
+    if (index < 0 || index >= eq.opts.length) return eq;
+    const opts = [...eq.opts];
+    opts[index] = text;
+    return { ...eq, opts };
+  });
+}
+
+/** Marca cuál de las respuestas es la correcta. */
+export function setQuestionCorrect(exam: BuiltExam, num: number, index: number): BuiltExam {
+  return mapQuestion(exam, num, (eq) => {
+    if (index < 0 || index >= eq.opts.length) return eq;
+    return { ...eq, answer: index };
+  });
+}
+
 export function fileSlug(exam: BuiltExam): string {
   const kind = exam.config.kind === 'inicial' ? 'inicial' : 'ampliacion';
   const cap = exam.config.cap === 'mercancias' ? 'Mercancias' : 'Viajeros';

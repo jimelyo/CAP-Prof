@@ -13,6 +13,9 @@ import { BANK_COUNT, BANK_UPDATED, availableOf } from './data';
 import {
   buildExam,
   defaultSectionCounts,
+  moveQuestionOption,
+  setQuestionCorrect,
+  setQuestionOptionText,
   examFileNames,
   planOfficial,
   planSections,
@@ -20,6 +23,7 @@ import {
   suggestForBlock,
   type BuiltExam,
   type ExamConfig,
+  type ExamQuestion,
   type ExamPlan,
 } from './lib/exam';
 import { buildStudentPdf, buildTeacherPdf, type PdfOutput } from './lib/pdf';
@@ -31,6 +35,8 @@ interface Generated {
   teacher: PdfOutput;
   names: { student: string; teacher: string };
 }
+
+const LETTERS = ['A', 'B', 'C', 'D'];
 
 type ToastKind = 'ok' | 'err' | 'info';
 interface Toast {
@@ -240,6 +246,9 @@ export default function App() {
   const [targetDraft, setTargetDraft] = useState<string | null>(null);
   const [collapsedBlocks, setCollapsedBlocks] = useState<Record<string, boolean>>({});
   const [generated, setGenerated] = useState<Generated | null>(null);
+  const [preview, setPreview] = useState<BuiltExam | null>(null);
+  const [showAnswers, setShowAnswers] = useState(false);
+  const [editingNum, setEditingNum] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -285,6 +294,9 @@ export default function App() {
   // Cualquier cambio de configuración invalida el examen ya generado
   function clearResult() {
     setGenerated(null);
+    setPreview(null);
+    setShowAnswers(false);
+    setEditingNum(null);
     setToast(null);
     setTargetDraft(null);
   }
@@ -362,7 +374,7 @@ export default function App() {
     clearResult();
   }
 
-  async function handleGenerate() {
+  async function handleBuildExam() {
     if (busy || selectedTotal <= 0) return;
     setBusy(true);
     setToast(null);
@@ -379,17 +391,63 @@ export default function App() {
         sectionCounts,
       };
       const exam = buildExam(config);
-      const student = buildStudentPdf(exam);
-      const teacher = buildTeacherPdf(exam);
-      const names = examFileNames(exam);
-      setGenerated({ exam, student, teacher, names });
-      setToast({ kind: 'ok', text: `Examen generado: ${exam.total} preguntas${exam.reserve.length ? ` + ${exam.reserve.length} de reserva` : ''}.` });
+      setPreview(exam);
+      setShowAnswers(false);
+      setEditingNum(null);
+      setGenerated(null);
+      setToast({
+        kind: 'ok',
+        text: `Examen listo: ${exam.total} preguntas${exam.reserve.length ? ` + ${exam.reserve.length} de reserva` : ''}. Revisa las preguntas y genera los PDF.`,
+      });
+      setTimeout(() => document.getElementById('preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setToast({ kind: 'err', text: `No se pudo generar el examen: ${msg}` });
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleGeneratePdf() {
+    if (busy || !preview) return;
+    setBusy(true);
+    setToast(null);
+    await new Promise((r) => setTimeout(r, 60));
+    try {
+      const exam = preview;
+      const student = buildStudentPdf(exam);
+      const teacher = buildTeacherPdf(exam);
+      const names = examFileNames(exam);
+      setGenerated({ exam, student, teacher, names });
+      setToast({ kind: 'ok', text: `PDF generados: ${exam.total} preguntas${exam.reserve.length ? ` + ${exam.reserve.length} de reserva` : ''}.` });
+      setTimeout(() => document.getElementById('result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setToast({ kind: 'err', text: `No se pudieron generar los PDF: ${msg}` });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleMoveOption(q: ExamQuestion, index: number, dir: -1 | 1) {
+    if (!preview) return;
+    setPreview(moveQuestionOption(preview, q.num, index, dir));
+    setGenerated(null);
+    setToast(null);
+  }
+
+  function handleEditOptionText(q: ExamQuestion, index: number, text: string) {
+    if (!preview) return;
+    setPreview(setQuestionOptionText(preview, q.num, index, text));
+    setGenerated(null);
+    setToast(null);
+  }
+
+  function handleSetCorrect(q: ExamQuestion, index: number) {
+    if (!preview) return;
+    setPreview(setQuestionCorrect(preview, q.num, index));
+    setGenerated(null);
+    setToast(null);
   }
 
   function report(res: { ok: boolean; canceled?: boolean; message: string }) {
@@ -848,27 +906,152 @@ export default function App() {
             <button
               type="button"
               className="btn btn-primary btn-lg"
-              onClick={handleGenerate}
+              onClick={handleBuildExam}
               disabled={busy || selectedTotal <= 0}
             >
               {busy ? (
                 <>
-                  <span className="spinner" aria-hidden="true" /> Generando PDF…
+                  <span className="spinner" aria-hidden="true" /> Generando preguntas…
                 </>
               ) : (
                 <>
-                  <IconFile /> Generar examen (2 PDF)
+                  <IconFile /> Generar examen
                 </>
               )}
             </button>
             <p className="actions-note">
-              Se crea un cuadernillo solo con preguntas para el alumno y un solucionario para el profesor.
+              Primero verás las preguntas para revisarlas y ordenar sus respuestas. Después crearás el cuadernillo
+              del alumno y el solucionario del profesor.
             </p>
           </div>
         </section>
 
+        {preview && (
+          <section className="preview" id="preview" aria-live="polite">
+            <div className="preview-head">
+              <div>
+                <h3>Vista previa de las preguntas</h3>
+                <p>
+                  {preview.title} · {preview.total} preguntas
+                  {preview.reserve.length > 0 ? ` + ${preview.reserve.length} de reserva` : ''}
+                  {preview.durationText ? ` · ${preview.durationText}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-small btn-ghost"
+                onClick={() => setShowAnswers((v) => !v)}
+              >
+                {showAnswers ? 'Ocultar respuestas correctas' : 'Mostrar respuestas correctas'}
+              </button>
+            </div>
+
+            <p className="preview-hint">
+              Revisa las preguntas antes de crear los PDF. Usa «Editar» para cambiar el texto de las respuestas y
+              marcar la correcta. Usa las flechas para cambiar el orden (A–D); la solución se ajusta sola.
+            </p>
+
+            <ol className="preview-list">
+              {[...preview.questions, ...preview.reserve].map((eq) => (
+                <li key={eq.id} className={`preview-q${eq.isReserve ? ' reserve' : ''}`}>
+                  <div className="preview-q-head">
+                    <span className="preview-num">{eq.num}.</span>
+                    <span className="preview-text">{eq.q}</span>
+                    {eq.isReserve && <span className="preview-reserve-tag">Reserva</span>}
+                    <button
+                      type="button"
+                      className="btn btn-small btn-ghost preview-edit-btn"
+                      onClick={() => setEditingNum((n) => (n === eq.num ? null : eq.num))}
+                      aria-pressed={editingNum === eq.num}
+                    >
+                      {editingNum === eq.num ? 'Listo' : 'Editar'}
+                    </button>
+                  </div>
+                  <ul className="preview-opts">
+                    {eq.opts.map((opt, i) => {
+                      const editing = editingNum === eq.num;
+                      const isCorrect = eq.answer === i;
+                      return (
+                      <li
+                        key={i}
+                        className={`preview-opt${(showAnswers || editing) && isCorrect ? ' correct' : ''}`}
+                      >
+                        <span className="preview-letter">{LETTERS[i]})</span>
+                        {editing ? (
+                          <input
+                            className="preview-opt-input"
+                            type="text"
+                            value={opt}
+                            onChange={(e) => handleEditOptionText(eq, i, e.currentTarget.value)}
+                            aria-label={`Texto de la respuesta ${LETTERS[i]} de la pregunta ${eq.num}`}
+                          />
+                        ) : (
+                          <span className="preview-opt-text">{opt}</span>
+                        )}
+                        {editing ? (
+                          <button
+                            type="button"
+                            className={`mark-btn${isCorrect ? ' on' : ''}`}
+                            onClick={() => handleSetCorrect(eq, i)}
+                            aria-pressed={isCorrect}
+                            title="Marcar como respuesta correcta"
+                          >
+                            {isCorrect ? 'Correcta' : 'Marcar'}
+                          </button>
+                        ) : (
+                          showAnswers && isCorrect && <span className="preview-correct-tag">Correcta</span>
+                        )}
+                        <span className="preview-move">
+                          <button
+                            type="button"
+                            className="move-btn"
+                            disabled={i === 0}
+                            onClick={() => handleMoveOption(eq, i, -1)}
+                            aria-label={`Subir la respuesta ${LETTERS[i]} de la pregunta ${eq.num}`}
+                            title="Subir"
+                          >
+                            ▲
+                          </button>
+                          <button
+                            type="button"
+                            className="move-btn"
+                            disabled={i === eq.opts.length - 1}
+                            onClick={() => handleMoveOption(eq, i, 1)}
+                            aria-label={`Bajar la respuesta ${LETTERS[i]} de la pregunta ${eq.num}`}
+                            title="Bajar"
+                          >
+                            ▼
+                          </button>
+                        </span>
+                      </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+
+            <div className="preview-actions">
+              <button type="button" className="btn btn-primary btn-lg" onClick={handleGeneratePdf} disabled={busy}>
+                {busy ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" /> Generando PDF…
+                  </>
+                ) : (
+                  <>
+                    <IconFile /> Generar PDF (alumno y profesor)
+                  </>
+                )}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={handleBuildExam} disabled={busy}>
+                <IconReset /> Regenerar preguntas
+              </button>
+            </div>
+          </section>
+        )}
+
         {generated && (
-          <section className="result" aria-live="polite">
+          <section className="result" id="result" aria-live="polite">
             <div className="result-head">
               <span className="result-ok">
                 <IconCheckCircle />
